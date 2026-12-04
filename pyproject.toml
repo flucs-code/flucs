@@ -28,7 +28,6 @@ cuda13 = ["cupy-cuda13x", "nvmath-python[cu13]"]
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    { include-group = "docs" },
 ]
 lint = [
     "ruff",
@@ -36,10 +35,6 @@ lint = [
 test = [
     "pytest",
     "pytest-cov",
-]
-docs = [
-    "sphinx",
-    "sphinx-rtd-theme",
 ]
 
 [tool.ruff]
