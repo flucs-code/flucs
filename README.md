@@ -126,21 +126,20 @@ use:
 $ pytest --flucs-help
 ```
 
-System and solver repositories can reuse the markers and CUDA availability
-checks by adding this to their `tests/conftest.py`:
+System and solver repositories can reuse the help guide, automatic test
+discovery, markers, and CUDA availability checks by adding this to their
+`tests/conftest.py`:
 
 ```python
 pytest_plugins = ["flucs.testing.pytest_plugin"]
 ```
 
-To use the same defaults, add this to that repository's `pyproject.toml`:
-
-```toml
-[tool.pytest.ini_options]
-addopts = "--strict-markers -m 'not slow'"
-testpaths = ["tests"]
-```
+The plugin excludes slow tests by default and rejects unregistered markers;
+no additional pytest configuration is needed for either behaviour. An explicit
+`-m` expression, whether supplied on the command line, in `PYTEST_ADDOPTS`, or
+in repository configuration, replaces the default selection. Use `-m ""` to
+include every test.
 
 Tests should be marked explicitly, for example with `@pytest.mark.gpu`.
-The `--flucs-help` coverage guide is local to this repository, not part of
-the shared plugin.
+Run `pytest --flucs-help` from that repository to list its own tests. From a
+parent directory, pass the repository path: `pytest <repository> --flucs-help`.
