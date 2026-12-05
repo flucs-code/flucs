@@ -46,7 +46,10 @@ def read_netcdf_variables(group):
     """
     variables = {}
     for name, variable in group.variables.items():
-        variables[name] = np.array(variable[...], copy=True)
+        values = variable[...]
+        # Reject missing data before copying discards the mask.
+        assert not np.ma.is_masked(values), f"Missing data: {group.path}/{name}"
+        variables[name] = np.array(values, copy=True)
 
     for name, subgroup in group.groups.items():
         for variable_path, values in read_netcdf_variables(subgroup).items():
@@ -310,8 +313,12 @@ def test_output_write_cached_samples(output_solver, output_samples):
             # Time is double; dt follows the output precision.
             assert group["time"].dtype == np.dtype("float64")
             assert group["dt"].dtype == output_dtype
-            npt.assert_array_equal(group["time"][:], recorded["time"])
-            npt.assert_array_equal(group["dt"][:], recorded["dt"])
+            npt.assert_array_equal(
+                np.ma.filled(group["time"][:], np.nan), recorded["time"]
+            )
+            npt.assert_array_equal(
+                np.ma.filled(group["dt"][:], np.nan), recorded["dt"]
+            )
 
             for diagnostic in output.diagnostics:
                 diagnostic_group = group[diagnostic.name]
@@ -321,7 +328,9 @@ def test_output_write_cached_samples(output_solver, output_samples):
 
                     # Compare dimension coordinates, including nested paths.
                     for name, coordinates in variable.dimensions.items():
-                        saved_coordinates = diagnostic_group[name][:]
+                        saved_coordinates = np.ma.filled(
+                            diagnostic_group[name][:], np.nan
+                        )
                         expected_coordinates = np.asarray(
                             coordinates,
                             dtype=output_dtype,
@@ -349,7 +358,9 @@ def test_output_write_cached_samples(output_solver, output_samples):
 
                         assert saved.dimensions == ("time", *variable.shape)
                         assert saved.dtype == output_dtype
-                        npt.assert_array_equal(saved[:], expected_values)
+                        npt.assert_array_equal(
+                            np.ma.filled(saved[:], np.nan), expected_values
+                        )
 
 
 # ------------------------------------------------------------------------------
@@ -531,14 +542,18 @@ def test_netcdf_open_dataset_retries(cached_netcdf_output, monkeypatch):
     with Dataset(output.filepath) as dataset:
         group = dataset["0"]
 
-        npt.assert_array_equal(group["time"][:], expected_times)
-        npt.assert_array_equal(group["dt"][:], expected_dts)
         npt.assert_array_equal(
-            group[f"{variable_path}_real"][:],
+            np.ma.filled(group["time"][:], np.nan), expected_times
+        )
+        npt.assert_array_equal(
+            np.ma.filled(group["dt"][:], np.nan), expected_dts
+        )
+        npt.assert_array_equal(
+            np.ma.filled(group[f"{variable_path}_real"][:], np.nan),
             expected_values.real,
         )
         npt.assert_array_equal(
-            group[f"{variable_path}_imag"][:],
+            np.ma.filled(group[f"{variable_path}_imag"][:], np.nan),
             expected_values.imag,
         )
 

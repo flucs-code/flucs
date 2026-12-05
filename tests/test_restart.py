@@ -125,7 +125,7 @@ def test_restart_data_and_time(restart_run, tmp_path):
                 saved = dataset[f"{name}{suffix}"]
                 assert saved.dimensions == variable["dimension_names"]
                 assert saved.dtype == np.dtype(system.float)
-                npt.assert_array_equal(saved[:], values)
+                npt.assert_array_equal(np.ma.filled(saved[:], np.nan), values)
 
     # Load with a different dt_max and an additional half unit of run time.
     override = {
@@ -292,4 +292,6 @@ def test_restart_backup_rotation(restart_run):
 
                 for suffix, values in components.items():
                     saved = dataset[f"{name}{suffix}"]
-                    npt.assert_array_equal(saved[:], values)
+                    npt.assert_array_equal(
+                        np.ma.filled(saved[:], np.nan), values
+                    )
