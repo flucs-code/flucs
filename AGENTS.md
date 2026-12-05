@@ -15,13 +15,14 @@ Confirm which Python environment, solver, system, and input are being used.
 `flucs --list` shows installed solver and system entry points.
 
 Use this guide for orientation, then read the current implementation and its
-callers. Follow links selectively rather than reading all solver code first.
+callers. Read the selected solver guide from the inventory below before working
+on a system; follow other source links selectively.
 
 | Task | Start with |
 | --- | --- |
 | Run an existing system | Scientific references, installation/run workflow, configuration |
-| Implement equations | Architecture, KREHM example, Fourier conventions, new-system workflow |
-| Add forcing or diagnostics | System implementation, extension hooks, diagnostics/output |
+| Implement equations | Architecture, selected solver guide, new-system workflow |
+| Add forcing or diagnostics | Selected solver guide, system implementation, diagnostics/output |
 | Analyse saved results | Output/restart conventions and postprocessing |
 | Test a physical system | Regression/statistical tests and shared testing tools |
 | Develop core infrastructure | Core testing and change discipline |
@@ -29,17 +30,11 @@ callers. Follow links selectively rather than reading all solver code first.
 ## Architecture and extension philosophy
 
 **Implement physical equations in system plugins. Almost every new problem
-should use the existing solver without changing it.** For `FourierSolver`, the
-central domain assumption is triply periodic boundary conditions; lower-dimensional
-systems use singleton dimensions. The solver does not prescribe a particular
-plasma model. Linear and nonlinear terms, forcing, auxiliary calculations, and
-constraints should normally be expressed through the system interfaces and
-optional hooks already provided.
-
-Before proposing solver changes, trace the relevant extension points. A new
-physical term or a need to project fields at a stage boundary is ordinarily a
-system implementation task. Shared numerical changes need a specific reason
-that the existing interfaces cannot express the required operation.
+should use the existing solver without changing it.** Solvers provide numerical
+methods; systems supply equations and physical choices. Express new terms,
+forcing, constraints, and auxiliary calculations through the solver's system
+interfaces and optional hooks. Consult its guide for domain assumptions and
+available extension points before proposing a shared numerical change.
 
 | Component | Responsibility | Main source |
 | --- | --- | --- |
@@ -47,8 +42,6 @@ that the existing interfaces cannot express the required operation.
 | Input | Defaults, TOML, overrides, object construction | [input.py](src/flucs/input.py) |
 | Generic system | Precision, compilation, diagnostics/output lifecycle | [flucs_system.py](src/flucs/systems/flucs_system.py) |
 | Generic solver/timestepper | Abstract numerical interfaces and stopping | [flucs_solver.py](src/flucs/solvers/flucs_solver.py) |
-| Fourier solver | Run loop and timestepper selection | [fourier_solver.py](src/flucs/solvers/fourier/fourier_solver.py) |
-| Fourier system base | Grids, transforms, storage, dealiasing, CFL, shared hooks | [fourier_system.py](src/flucs/solvers/fourier/fourier_system.py) |
 | Physical system | Equations, physical parameters, model kernels and diagnostics | External plugin |
 | Diagnostics and output | Variables, caches, scheduling, serialization | [diagnostic.py](src/flucs/diagnostic.py), [output.py](src/flucs/output.py) |
 | Restart and analysis | Saved state and postprocessing | [restart.py](src/flucs/restart.py), [postprocessing.py](src/flucs/postprocessing.py) |
@@ -56,7 +49,7 @@ that the existing interfaces cannot express the required operation.
 
 Python entry points connect installed packages:
 
-- `flucs.solvers` registers solver classes, currently `FourierSolver`.
+- `flucs.solvers` registers solver classes.
 - `flucs.systems` registers physical system classes from plugins.
 - `flucs.output` registers output implementations, currently `text` and `netcdf4`.
 
@@ -66,10 +59,25 @@ A system plugin is installed separately into the same environment as core.
 constructs its selected timestepper. Registering an output implementation is
 separate from defining a physical diagnostic.
 
-The architecture above is general. The Fourier-specific guidance below should
-remain a distinct section when additional solvers are introduced.
+## Solver guide inventory
 
-## Scientific references and examples
+**Before running, implementing, testing, or modifying a system, read the guide
+for its selected solver.** This applies in external plugin repositories as well
+as core. Use `setup.solver` in the input, the system's base class, and installed entry points
+to identify the relevant guide. Supporting Markdown guides are not automatically
+loaded as agent instructions; read the linked file explicitly.
+
+| Solver | System base | Guide |
+| --- | --- | --- |
+| `FourierSolver` | `FourierSystem` | [Fourier system guide](src/flucs/solvers/fourier/fourier_system.md) |
+
+Keep solver-specific conventions, hooks, examples, and numerical tests beside
+the implementation. When modifying a solver or its system interfaces, update the
+relevant solver guide in the same change so it reflects the implementation.
+When adding a solver, add its guide and inventory entry; keep this root guide
+focused on shared framework behaviour.
+
+## Scientific references
 
 Before running, interpreting, or changing a physical model, read the papers
 cited by its repository, source docstrings, or maintained inputs. Establish the
@@ -78,26 +86,6 @@ limits. For the currently documented systems, also consult the
 [FLUCS paper](https://arxiv.org/abs/2610.40794v1). Use the paper for the mathematical
 model and the current source for implemented options and numerical conventions.
 Check for differences rather than assuming either describes every runtime case.
-
-**Use [flucs_krehm](https://github.com/flucs-code/flucs_krehm) as the primary
-implementation example.** It exercises most common paths, including model
-forcing, scalar/spectral diagnostics, fluxes, and postprocessing. Within its
-`src/flucs_krehm/krehm_fourier/` directory, read:
-
-1. `krehm_fourier.py`: declarations, parameter validation, kernel registration,
-   nonlinear orchestration, initialisation, and CPU linear reference.
-2. `krehm_fourier.cu`: linear matrix, derivative/product kernels, explicit terms,
-   forcing, and diagnostic functors.
-3. `krehm_fourier.toml`: defaults and physical/runtime options.
-4. `krehm_fourier_forcing.py`: forcing selection and compilation constants.
-5. `krehm_fourier_diagnostics.py` and `postprocessing/`: physical budgets,
-   spectra, fluxes, and analysis.
-6. `tests/`: short restart regression and statistical runtime comparisons.
-
-The fluid ITG and ETG repositories provide simpler focused examples. Core's
-[TestFourierSystem](tests/support/fourier/fourier.py) and matching CUDA/TOML
-files illustrate numerical tests with explicit equations. This support model
-is not a production system or a dependency for external physical plugins.
 
 ## Install and run an existing system
 
@@ -119,15 +107,15 @@ Install developer dependencies when working on code/tests; see the README's
 `dev` dependency group and `uv` alternative.
 
 Prefer a maintained input from the system repository or generate defaults in a
-new run directory. For KREHM:
+new run directory. Replace `SystemName` with an installed system entry point:
 
 ```bash
 mkdir -p /path/to/new-run
-flucs --io_path /path/to/new-run --init KREHMFourier
+flucs --io_path /path/to/new-run --init SystemName
 ```
 
-Inspect the generated `input.toml` before running. Defaults are a starting point,
-not a validated physical experiment. Configure box lengths, resolution, physical
+Read the selected solver guide and inspect `input.toml` before running. Defaults
+are a starting point, not a validated physical experiment. Configure box lengths, resolution, physical
 parameters, initial conditions, duration, timestep/CFL controls, forcing,
 diagnostics, and restart behaviour using the model's references.
 
@@ -138,13 +126,12 @@ flucs --io_path /path/to/new-run --override time.dt_max 0.001
 
 Normal execution defaults to run mode; `--run` is also explicit. Overrides use
 alternating dotted keys and values. Input and outputs share the input directory;
-normal runs write `output.log`. Inspect the reported final time, timestep, CFL,
-health checks, diagnostics, and restart rather than assuming exit alone proves
+normal runs write `output.log`. Inspect the reported final time, timestep,
+stability information, health checks, diagnostics, and restart rather than assuming exit alone proves
 scientific correctness. Use separate directories for separate experiments.
 
-`flucs -t N` runs N timing steps and exits, without production diagnostic output;
-it does not warm up and then continue a production run. The current CLI invokes
-Nsight Systems for this mode, so its profiling tools must be available. Use
+`flucs -t N` requests a timing run; consult the solver guide for its behaviour.
+The current CLI invokes Nsight Systems for this mode, so its profiling tools must be available. Use
 `flucs --help` for other modes. `--clean` removes output/restart files: use it
 only when discarding those run products is intended.
 
@@ -163,27 +150,15 @@ value types and is not a complete physical schema validator: model code must
 validate ranges, finiteness, dimensions, and cross-parameter constraints. Check
 conversion before relying on a guard to reject the original input value.
 
-The current Fourier run follows this lifecycle:
+`FlucsInput` constructs and links the system/solver. Construction interprets
+input but does not itself execute a simulation. The solver's `run()` controls
+setup, compilation, initialisation, evolution, and finalisation; see its guide
+for the exact order, state resets, and timestep hooks. Do not assume a particular
+solver's sequencing is a requirement of the generic base classes.
 
-1. Construct input, system, solver, and timestepper. System construction
-   interprets parameters; construction is not compilation or simulation.
-2. `system.setup()` establishes restart/timing state, transforms, grids, and
-   storage; `timestepper.setup()` establishes its own arrays and state.
-3. Production runs set up outputs and diagnostics.
-4. Compile system CUDA, including optional initialisation kernels, register
-   runtime kernels, and bind them.
-5. Set initial conditions, run health checks, and report memory.
-6. Call system and timestepper `ready()` to initialise the run.
-7. Run initial diagnostics. Each iteration increments `current_step`, calls
-   `begin_time_step()`, executes the timestepper, advances `current_time`, calls
-   `finish_time_step()`, then processes diagnostics, output, and restarts.
-8. Force final diagnostics/output/restart writes at loop completion.
-
-Do not access allocated arrays or bound kernels before their lifecycle phase.
-Keep parent calls at the appropriate point in overridden methods. `ready()`
-restores fields, time, timestep, and forcing state; timestepper histories have
-separate setup/reset requirements. Reusing an object is not automatically
-identical to constructing a fresh run.
+Keep parent calls at the appropriate point in overrides. Allocate before using
+arrays and bind kernels before launching them. Review reset/history semantics
+before reusing an object for another run.
 
 Core provides precision types, module definitions, `KernelWrapper` and kernel
 collections, temporary arrays, logging through `flucsprint`/`FlucsLogHandler`,
@@ -191,184 +166,29 @@ diagnostic scheduling/caches, output writers, restart management, and common
 analysis/testing tools. Reuse these rather than introducing parallel machinery.
 Kernel/module utilities are in [utilities/cupy.py](src/flucs/utilities/cupy.py).
 
-## Fourier conventions and extension points
+## Implement a physical system plugin
 
-### Fields, signs, and ownership
+1. Establish the equations, normalisation, fields, parameters, and physical
+   constraints from the scientific references.
+2. Select a solver and read its guide. Use its recommended implementation example
+   and system base class; keep physical terms out of the shared solver.
+3. Create an installable package with a `flucs.systems` entry point. Keep matching
+   Python/CUDA/default-TOML resources available in the installed package.
+4. Implement parameter validation, equations, initialisation, and optional hooks
+   according to the selected solver's contract. Preserve parent lifecycle work.
+5. Add physical diagnostics, forcing, and postprocessing as required.
+6. Install, verify discovery, and build regression/statistical tests using the
+   shared infrastructure below.
 
-Fourier arrays have axis order `(z, x, y)`, with `y` contiguous. Each field-history
-slot has shape `(number_of_fields, nz, nx, half_ny)`, where
-`half_ny = ny // 2 + 1`. Real-space storage uses `(nz, nx, ny)` after any leading
-field/intermediate axis. Preserve one field ordering across equations, Python,
-CUDA, aliases, diagnostics, and tests. CUDA field-major indexing is normally
-`index + field * HALFSIZE`.
-
-The R2C layout stores the nonnegative `ky` half-spectrum. Respect Hermitian
-symmetry, self-conjugate modes, zero modes, and retained-mode masks. Physical
-spectral sums need the appropriate multiplicity; determine whether a reduction
-already applies it before adding weights. Use the shared indexing/wavenumber
-helpers rather than reconstructing them in model kernels.
-
-The spatial derivative convention is `+i*k`. The linear matrix and explicit
-terms represent terms on the left of the evolution equation: schematically,
-`dU/dt + L U + N = F`. The linear propagator approximates `exp(-dt*L)`, and
-explicit terms are subtracted by the timestepper. For example, advection
-`du/dt + c*du/dx = 0` has matrix entry `i*c*kx`. A positive physical source on
-the right contributes with the opposite sign to the explicit-term accumulator.
-Check both model hooks and timestepper callers when implementing signs.
-
-Stored fields use forward-normalised Fourier coefficients (`norm='forward'`
-for NumPy/CuPy reference FFTs). Low-level cuFFT transforms are unnormalised;
-nonlinear Fourier products in the standard path are scaled with
-`DFT_FULLSIZE_FACTOR = 1/full_size` when assembled into explicit terms. Follow
-the existing operation's scaling exactly once. Reference transforms must use
-matching axes and normalisation.
-
-`fields` is a ring of physical storage arrays. `get_fields(0)` selects the
-logical current slot and returns the writable CuPy array, not a copy. The solver
-increments `current_step` before stepping: during a step it identifies the
-output being solved for; the known input is in the previous slot. Model aliases
-may be views into fixed slots, not logical current-state accessors.
-
-Derivative/product arrays may alias. Read required inputs before overwriting
-them and preserve pointer lifetimes. `keep_previous_stage_alive=True` retains
-distinct RK stage buffers; only disable it after establishing that every model
-stage read permits aliasing. Cross-mode reads, including conjugate partners for
-forcing, cannot safely read a buffer being overwritten by other threads.
-
-Fields and `dt` follow `system.float`/`system.complex` and CUDA
-`FLUCS_FLOAT`/`FLUCS_COMPLEX`. Accumulated time is always `system.time_float`
-(double); CUDA time arguments remain `const double current_time` in either
-field precision. Match signatures and host casts.
-
-### Numerical choices
-
-The supported timestepper registry is in `FourierSolver`: currently `ab3`,
-`rk4`, `ssprk3`, and `ssprk3e`. These use integrating factors and Padé linear
-propagation. Consult [Fourier defaults](src/flucs/solvers/fourier/fourier_system.toml)
-for controls. Standard SSPRK3 has backward propagators; `ssprk3e` is the
-preferred third-order RK option in those defaults. AB3 has multistep startup and
-history: do not assume full asymptotic order from its first step.
-
-Model nonlinear kernels supply a CFL rate. Core handles timestep selection,
-limits, and continuous/discrete updates. Linear-only evolution can still require
-explicit terms when explicitly forced. Precomputed propagation must be
-consistent with timestep changes and must not be used for a genuinely
-time-dependent linear matrix. Hyperdissipation is shared machinery; avoid
-silently counting an implemented damping contribution twice.
-
-### Supported hooks
-
-See [Fourier CUDA declarations](src/flucs/solvers/fourier/fourier_system.cuh)
-and [timesteppers](src/flucs/solvers/fourier/timesteppers) for precise signatures
-and stage-time arguments. Optional CUDA flags are established through the
-system's module definitions; for example, define
-`self.module_options.define_flag("COMPLETE_TIMESTEP_STAGE")` in
-`setup_cuda_definitions()` when implementing that stage hook. Optional
-completion hooks are no-ops when disabled.
-
-A CUDA finish hook is still inside a per-mode kernel, not a grid-wide barrier.
-Do not read neighbouring current fields as if every thread has finished writing
-them. Use a separately launched operation from the Python lifecycle when the
-calculation requires a completed global field.
-
-| Purpose | Extension point and activation | When/where |
-| --- | --- | --- |
-| Physical parameters | `_interpret_input()` with parent call | System construction, Python |
-| Initial fields | `_set_initial_conditions()`; preserve restart path | Initial-condition setup, Python |
-| Additional run reset | `ready()` with parent call | Before evolution, Python |
-| Compilation constants | `setup_cuda_definitions()` with parent call | Before CUDA compilation, Python |
-| GPU-derived constants | `register_initialisation_kernels()`, `execute_initialisation_kernels()`, `setup_cuda_definitions_init()` | Optional temporary compilation before final runtime module |
-| Linear matrix | `get_linear_matrix()` | Per-mode CUDA hook used by propagators |
-| Nonlinear evaluation | `compute_nonlinear_terms()` and CUDA `add_nonlinear_terms()` | Explicit stage evaluation when nonlinear evolution is enabled |
-| Forcing | `system_forcing_methods`, forcing classes, explicit/linear CUDA hooks | Selected `forcing.method`; flags select the relevant path |
-| Stage projection/constraint | `complete_timestep_stage()` under `COMPLETE_TIMESTEP_STAGE` | CUDA stage completion; operates on local field aggregate |
-| Final-step CUDA operation | `complete_finish_step()` under `COMPLETE_TIMESTEP` | CUDA finish kernel after current fields are stored |
-| Host step operations | `begin_time_step()`, `finish_time_step()` | Around timestep execution; time advances before finish hook |
-
-Forcing has shared methods as well as model-specific ones. Python defines
-validation/constants and state; CUDA supplies physical contributions where
-needed. The timestepper invokes `prepare_forcing()` after selecting `dt` and
-before its first stage. Model forcing and injection diagnostics must use the
-same field definitions, signs, and normalisation. See
-[fourier_system_forcing.py](src/flucs/solvers/fourier/fourier_system_forcing.py)
-and KREHM's forcing implementation.
-
-## Dealiasing and compound nonlinear operations
-
-Dealiasing is configurable; the `two-thirds` method name does not impose a
-fixed padding fraction. `dimensions.n*` specify transform sizes and
-`dealiasing.n*_unpadded` specify retained-grid sizes. Supplying one lets core
-derive the other using `dealiasing.nonlinear_order`; supplying both controls the
-padding explicitly. Retained-grid sizes must satisfy the current implementation's
-odd-size checks. Choose adequate padding for the operation rather than assuming
-an arbitrary supplied ratio is alias-free.
-
-`phase-shift` offers spherical or polyhedral truncation; padding uses rectangular
-truncation. Its `standard`, `low_memory`, and `in_place` memory choices trade
-storage and performance. Consult the defaults and `_setup_*_dealiasing()` for
-exact sizing/truncation behaviour. Compare accuracy and cost at the intended
-retained resolution, not only the transform dimensions.
-
-`create_dealiased_operation()` supplies a reusable transform pipeline. Its first
-callback produces Fourier intermediates; inverse transforms produce real-space
-intermediates; the second callback forms products; forward transforms produce
-Fourier output. Callbacks receive the operation's memory dictionary, and an
-optional allocator supplies additional scratch. Combining first/second
-intermediates saves memory when the callbacks respect aliasing.
-
-A nested expression such as a Poisson bracket of a Poisson bracket needs an
-explicit plan for intermediate spectral support. System code can compose
-multiple dealiased operations or evaluate a compound expression with suitable
-padding and nonlinear order. Filtering the inner bracket and retaining its
-broader spectrum until the outer operation are different discretisations.
-Establish which represents the intended equations, where aliases can enter,
-where derivatives/filters apply, and how each transform is normalised. Verify
-the chosen construction with a suitable resolved calculation. These choices
-belong in the system's nonlinear orchestration, not in a new solver loop.
-
-## Implement a new physical system
-
-Use KREHM as the primary reference, copying only the pieces the model needs.
-
-1. Establish equations, normalisation, field order, dimensional restrictions,
-   zero-mode treatment, and the linear/nonlinear/forcing split from the papers.
-2. Create an installable plugin with a `flucs.systems` entry point mapping the
-   public system name to its class. Subclass `FourierSystem` for Fourier models.
-   Include Python, CUDA, and TOML resources in the installed package.
-3. Keep the class module, `.cu` source, and default `.toml` stems aligned: core
-   locates these resources from the class module. Declare `number_of_fields`,
-   `number_of_dft_derivatives`, and `number_of_dft_bits` consistently.
-4. Implement parameter interpretation/validation and required model allocations.
-   Preserve parent behaviour in overridden lifecycle methods.
-5. Implement the CUDA linear matrix. An independent CPU
-   `compute_linear_matrix_reference()` enables the existing health check; its
-   shape is `(nfields, nfields, nz, nx, half_ny)`. Avoid a reference that simply
-   copies production results.
-6. Register kernels using `KernelWrapper`, define model constants/flags, and
-   construct nonlinear operations with the shared builder. Implement
-   `compute_nonlinear_terms()` for the supplied stage fields/time, and assemble
-   correctly scaled explicit terms in CUDA.
-7. Add initial conditions or completion hooks as needed. Preserve inherited
-   restart initialisation. Check constraints at the appropriate stage boundary.
-8. Add supported diagnostics, optional forcing classes, and analysis scripts.
-   Keep their field definitions and physical budgets aligned with evolution.
-9. Install the package, check discovery, and construct regression/statistical
-   tests appropriate to the model and intended claims.
-
-A plugin's `pyproject.toml` registration has this form (replace the example
-package/module/class with the actual implementation):
+A plugin's `pyproject.toml` registration has this form:
 
 ```toml
 [project.entry-points."flucs.systems"]
 MySystem = "my_plugin.my_system:MySystem"
 ```
 
-The `.cu` translation unit includes the shared Fourier header. Python module
-options define constants, flags, dimensions, include roots, and templated kernel
-names; CuPy compiles the module and binds registered kernels. Keep Python
-argument types and CUDA declarations consistent. Use `FLUCS_FLOAT` and
-`FLUCS_COMPLEX`, retaining double time arguments. Required model hooks and
-selected forcing branches must compile for the configurations being supported.
+The solver guide supplies its class layout, signatures, numerical conventions,
+and verification examples. Keep those details with that solver's implementation.
 
 ## Diagnostics, output, restarts, and analysis
 
@@ -380,11 +200,9 @@ variables/dimensions with `FlucsDiagnosticVariable`, and declare configurable
 options in `option_defaults`. Follow a maintained diagnostic for registration,
 calculation, caching, and any required CUDA functors.
 
-Use [Fourier reductions](src/flucs/solvers/fourier/fourier_system_reductions.py)
-and common diagnostics where possible. Check whether their contract includes
-half-spectrum weights, shell ranges, and all configured damping contributions.
-Keep scalar, spectral, and flux definitions physically consistent. Filter or
-transform a copy when diagnostic work would otherwise mutate solver fields.
+Reuse the selected solver's common diagnostics and reductions. Check their
+weighting, domain, and normalisation contracts. Keep scalar, spectral, and flux
+definitions consistent; diagnostic transformations must not mutate evolved state.
 
 Each `output.<name>` selects a writer, diagnostics, and `save_steps`. Sampling
 caches diagnostic data; `output.write_steps` controls disk writes. Frequent
@@ -402,8 +220,8 @@ schema; inspect the actual groups rather than guessing variable paths.
 
 Restart files contain time, timestep, system state, and resolved input metadata.
 `get_restart_data()` must expose solver state, not display-transformed fields.
-`prepare_restart_data()` uses saved input for box/grid remapping: stored input
-is part of this contract, not disposable metadata.
+The system prepares loaded state through its restart hooks; consult its solver
+guide for remapping and state semantics. Preserve metadata consumed by those hooks.
 
 Use either `restart.restart_if_exists` or `restart.restart_from`, not both.
 Relative restart paths are resolved against the run directory. Loading restores
@@ -412,9 +230,9 @@ the saved timestep as the initial timestep, even if `time.dt_max` differs.
 the additional interval from that starting time. Check matched final physical
 times when comparing a restarted and reference run.
 
-The generic OU forcing state is not saved as restart data; restarting can begin
-a different stochastic realisation. Do not promise bitwise stochastic continuation
-from fields and a configured seed alone. Inspect any model-specific state needs.
+Review which model/solver auxiliary state is saved. A restart of evolved fields
+need not reproduce a stochastic realisation; consult the selected solver guide
+before promising deterministic continuation.
 
 ### Postprocessing
 
@@ -478,13 +296,13 @@ coverage, averaging window, quantities, and tolerances explicitly.
 
 Separate internal consistency of the new run (for example scalar/spectral sums
 and budget/flux relations) from agreement with reference statistics. Account for
-half-spectrum weights and the actual reduction/diagnostic definitions.
+the selected solver's weighting and reduction/diagnostic definitions.
 
 Assess physical amplitudes, balances, spectral shapes, and relevant fluxes.
 Calibrate finite-time tolerances using independent seeds or time blocks where
 appropriate; visually similar curves are not a tolerance. Do not normalise away
 an amplitude change unless that is explicitly outside the intended claim.
-KREHM's metric choices and limits are examples, not universal defaults.
+Model-specific metrics and limits are not universal defaults.
 
 ### References and comparisons
 
@@ -584,9 +402,9 @@ pytest.
 Core tests cover framework behaviour and shared numerical algorithms. Follow
 [tests](tests) and the current test suite, rather than importing every physical
 model or adopting a model's turbulence statistics as a solver unit test.
-[TestFourierSystem](tests/support/fourier/fourier.py) supplies explicit equations
-for numerical checks; [conftest.py](tests/conftest.py) exposes it through a scoped
-lookup fixture without registering a production entry point.
+Use the selected solver's support models and fixtures for numerical tests;
+its guide identifies the relevant files. Keep test support out of production
+plugin registration.
 
 Prefer a small set of focused behaviour tests with independent expectations.
 Use ordinary pytest functions, visible inputs/tolerances, and explicit
@@ -628,7 +446,7 @@ changing a contract. Model-specific assumptions should remain in model code.
 | CUDA unavailable | CuPy extra/toolkit/device; distinguish skip from successful execution |
 | Kernel compilation failure | Matching signatures, flags, precision, include paths, template names |
 | Invalid input | Inherited defaults, dotted key, conversion, model constraints |
-| Instability or wrong evolution | Equation signs, FFT scaling, field order, CFL, padding, stage ownership |
+| Instability or wrong evolution | Solver guide, equation conventions, stability controls, state ownership |
 | Missing diagnostics | Supported diagnostic names, output group, `save_steps`, disk-write cadence |
 | Unexpected restart | Selected file, saved timestep/input, time reset, additional run duration |
 | Numerical comparison failure | Matched settings/times, missing data, precision, stochastic state, reduction noise |
