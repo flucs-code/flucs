@@ -6,6 +6,17 @@ in separate repositories within the [flucs-code](https://github.com/flucs-code)
 organisation. These repositories must be installed separately; see the instructions 
 below.
 
+If you use any part of $\texttt{flucs}$ in your research, including the core
+repository or any of its system repositories in the
+[flucs-code](https://github.com/flucs-code) organisation, please cite:
+
+> T. Adkins and P. G. Ivanov (2026), *FLUCS: a modular GPU-native framework for
+fluid and plasma turbulence*, [arXiv:2610.40794v1](https://arxiv.org/abs/2610.40794v1).
+
+Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
+Please also follow any additional citation guidance provided by the system
+plugin you use.
+
 ## Installation
 
 The following dependencies must be installed prior to installing $\texttt{flucs}$:
