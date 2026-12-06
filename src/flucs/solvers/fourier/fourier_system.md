@@ -43,7 +43,10 @@ forcing, scalar/spectral diagnostics, fluxes, and postprocessing. Within its
 4. `krehm_fourier_forcing.py`: forcing selection and compilation constants.
 5. `krehm_fourier_diagnostics.py` and `postprocessing/`: physical budgets,
    spectra, fluxes, and analysis.
-6. `tests/`: short restart regression and statistical runtime comparisons.
+
+For short restart regression and statistical runtime comparisons, read
+`tests/krehm_fourier/` at the KREHM repository root, outside the source directory
+listed above.
 
 The fluid ITG and ETG repositories provide simpler focused examples. Core's
 [TestFourierSystem](../../../../tests/support/fourier/fourier.py) and matching CUDA/TOML
@@ -282,9 +285,16 @@ Keep scalar, spectral, and flux definitions physically consistent. Filter or
 transform a copy when diagnostic work would otherwise mutate solver fields.
 
 Fourier restart fields must represent raw solver storage. The inherited
-`prepare_restart_data()` uses the saved `input_file` for box/grid remapping;
-do not remove it from loaded state as disposable metadata. Compare remapped
-fields at matching physical modes and check retained-mode/reality constraints.
+`prepare_restart_data()` reads saved box dimensions from `input_file`; preserve
+that metadata. When resolution changes, it copies common integer Fourier modes
+and zeros newly introduced modes. At unchanged box lengths these correspond to
+the same physical wavenumbers; check retained-mode and reality constraints.
+
+Changing box lengths only emits a warning: existing coefficients are reused by
+integer-mode index and thus reinterpreted at the new physical wavenumbers. This
+is not interpolation at fixed physical wavenumber or a generally supported box
+remapping procedure. Do not assume that changing the box preserves the physical
+state; establish the intended transformation separately.
 
 Generic Ornstein--Uhlenbeck forcing state is not saved in restart data. A restart
 can begin a different stochastic realisation; fields and the configured seed

@@ -101,8 +101,12 @@ python -m pip install -e /path/to/system-repository
 flucs --list
 ```
 
-Choose `cuda12` or `cuda11` instead when appropriate to the installed toolkit.
-GPU execution requires working CuPy/CUDA, not merely a successful installation.
+Use `cuda12` instead for a CUDA 12 toolkit. The CUDA 12/13 extras include both
+CuPy and the nvmath dependency used by the Fourier implementation. The current
+`cuda11` extra installs only CuPy and is not a complete Fourier installation;
+do not treat it as an interchangeable fallback. Selecting the CuPy FFT wrapper
+does not bypass the nvmath import. GPU execution requires working dependencies
+and CUDA, not merely a successful package installation.
 Install developer dependencies when working on code/tests; see the README's
 `dev` dependency group and `uv` alternative.
 
