@@ -24,7 +24,7 @@ forcing, and optional completion hooks for model-specific operations.
 | [fourier_system_diagnostics.py](fourier_system_diagnostics.py) | Common diagnostics |
 
 Consult the papers cited by the selected plugin and the
-[FLUCS paper](https://arxiv.org/abs/2610.40794v1) for equations, normalisation,
+[flucs paper](https://arxiv.org/abs/2610.40794v1) for equations, normalisation,
 physical assumptions, and validation. Check the current source for implemented
 options and differences from published models.
 
@@ -70,9 +70,9 @@ input still needs configuration for a meaningful physical experiment.
 ## Runtime lifecycle
 
 Normal execution is a production run. `flucs -t N` instead advances N timing
-steps and exits without setting up production outputs; it does not warm up and
-continue into a production run. The CLI invokes Nsight Systems for timing mode,
-so the profiling tools must be available.
+steps and exits without setting up production outputs; it does not continue into
+a production run. The CLI invokes Nsight Systems for timing mode, so the profiling
+tools must be available.
 
 The current Fourier run follows this lifecycle:
 
@@ -115,9 +115,10 @@ helpers rather than reconstructing them in model kernels.
 
 The spatial derivative convention is `+i*k`. The linear matrix and explicit
 terms represent terms on the left of the evolution equation: schematically,
-`dU/dt + L U + N = F`. The linear propagator approximates `exp(-dt*L)`, and
+`dX/dt + L X + N[X] = F[X]`, where `X` is the vector of fields.
+The linear propagator approximates `exp(-dt*L)`, and
 explicit terms are subtracted by the timestepper. For example, advection
-`du/dt + c*du/dx = 0` has matrix entry `i*c*kx`. A positive physical source on
+`dX/dt + c*dX/dx = 0` has matrix entry `i*c*kx`. A positive physical source on
 the right contributes with the opposite sign to the explicit-term accumulator.
 Check both model hooks and timestepper callers when implementing signs.
 
@@ -212,7 +213,8 @@ an arbitrary supplied ratio is alias-free.
 truncation. Its `standard`, `low_memory`, and `in_place` memory choices trade
 storage and performance. Consult the defaults and `_setup_*_dealiasing()` for
 exact sizing/truncation behaviour. Compare accuracy and cost at the intended
-retained resolution, not only the transform dimensions.
+retained resolution, not only the transform dimensions. See "Comparison of
+dealiasing methods" in the [flucs paper](https://arxiv.org/abs/2610.40794v1).
 
 `create_dealiased_operation()` supplies a reusable transform pipeline. Its first
 callback produces Fourier intermediates; inverse transforms produce real-space
@@ -221,8 +223,8 @@ Fourier output. Callbacks receive the operation's memory dictionary, and an
 optional allocator supplies additional scratch. Combining first/second
 intermediates saves memory when the callbacks respect aliasing.
 
-A nested expression such as a Poisson bracket of a Poisson bracket needs an
-explicit plan for intermediate spectral support. System code can compose
+A nested expression such as a Poisson bracket containing another Poisson bracket 
+needs an explicit plan for intermediate spectral support. System code can compose
 multiple dealiased operations or evaluate a compound expression with suitable
 padding and nonlinear order. Filtering the inner bracket and retaining its
 broader spectrum until the outer operation are different discretisations.

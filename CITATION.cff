@@ -28,7 +28,7 @@ authors:
 
 preferred-citation:
   type: article
-  title: 'FLUCS: a modular GPU-native framework for fluid and plasma turbulence'
+  title: 'flucs: a modular GPU-native framework for fluid and plasma turbulence'
   authors:
     - family-names: Adkins
       given-names: T.

@@ -83,7 +83,7 @@ Before running, interpreting, or changing a physical model, read the papers
 cited by its repository, source docstrings, or maintained inputs. Establish the
 equations, normalisation, field definitions, parameter meanings, and physical
 limits. For the currently documented systems, also consult the
-[FLUCS paper](https://arxiv.org/abs/2610.40794v1). Use the paper for the mathematical
+[flucs paper](https://arxiv.org/abs/2610.40794v1). Use the paper for the mathematical
 model and the current source for implemented options and numerical conventions.
 Check for differences rather than assuming either describes every runtime case.
 
@@ -394,7 +394,7 @@ pytest -rP                     # display captured output for passing tests
 Help collects the full inventory without executing tests or fixtures. From a
 parent directory, specify the repository path (`pytest <repo> --flucs-help`).
 GPU tests being skipped does not establish numerical correctness. CPU-only
-imports/tests should work without CuPy; normal FLUCS imports must not require
+imports/tests should work without CuPy; normal flucs imports must not require
 pytest.
 
 ## Contributing to core and maintaining correctness
