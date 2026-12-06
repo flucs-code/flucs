@@ -93,6 +93,10 @@ The current Fourier run follows this lifecycle:
    `finish_time_step()`, then processes diagnostics, output, and restarts.
 8. Force final diagnostics/output/restart writes at loop completion.
 
+`create_test_system(...)` constructs the objects but does not initialise field
+storage. Run the solver before reading evolved fields; use the initialisation
+hooks for operations that must precede evolution.
+
 Do not access allocated arrays or bound kernels before their lifecycle phase.
 Keep parent calls at the appropriate point in overridden methods. `ready()`
 restores fields, time, timestep, and forcing state; timestepper histories have

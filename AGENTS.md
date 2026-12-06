@@ -336,6 +336,10 @@ provenance messages. Preserve reference inputs/settings except agreed controls
 needed for reference generation. References remain read-only during tests;
 copy inputs and necessary restart/assets into isolated directories.
 
+Compare fields and diagnostics at matching actual simulation times. A run may
+step beyond the requested `time.tfinal`; evaluate reference solutions at the
+recorded time(s).
+
 Compare numerical NetCDF data rather than file bytes. Fill masked values with
 NaN before comparisons and reject missing/nonfinite data; do not let masking or
 NaN-skipping averages hide failures. Accumulate comparison norms in double
