@@ -1,10 +1,21 @@
 # flucs
-$\texttt{FLUCS}$ is a general GPU-native framework for solving systems of partial 
-differential equations. This base $\texttt{FLUCS}$ repository contains 
+$\texttt{flucs}$ is a general GPU-native framework for solving systems of partial
+differential equations. This base $\texttt{flucs}$ repository contains
 the `solvers` that can be used to evolve the available `systems` that are housed 
 in separate repositories within the [flucs-code](https://github.com/flucs-code)
 organisation. These repositories must be installed separately; see the instructions 
 below.
+
+If you use any part of $\texttt{flucs}$ in your research, including the core
+repository or any of its system repositories in the
+[flucs-code](https://github.com/flucs-code) organisation, please cite:
+
+> T. Adkins and P. G. Ivanov (2026), *flucs: a modular GPU-native framework for
+fluid and plasma turbulence*, [arXiv:2610.40794v1](https://arxiv.org/abs/2610.40794v1).
+
+Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
+Please also follow any additional citation guidance provided by the system
+plugin you use.
 
 ## Installation
 
@@ -14,7 +25,7 @@ The following dependencies must be installed prior to installing $\texttt{flucs}
 - [CUDA toolkit](https://developer.nvidia.com/cuda-downloads) (version 11, or
   higher)
 
-$\texttt{FLUCS}$ is currently not available on PyPI, and so must be installed
+$\texttt{flucs}$ is currently not available on PyPI, and so must be installed
 from the source code. This will install both the Python library
 and the `flucs` command line tool.
 
@@ -25,14 +36,14 @@ $ git clone https://github.com/flucs-code/flucs
 $ cd flucs
 ```
 
-It is recommended to install $\texttt{FLUCS}$ to a fresh virtual environment:
+It is recommended to install $\texttt{flucs}$ to a fresh virtual environment:
 
 ```console
 $ python -m venv venv
 $ source venv/bin/activate
 ```
 
-$\texttt{FLUCS}$ may then be installed using `pip`:
+$\texttt{flucs}$ may then be installed using `pip`:
 
 ```console
 $ pip install -e .[cuda13]
@@ -60,7 +71,7 @@ $ deactivate
 
 ## Installation for `systems`
 
-After installing $\texttt{FLUCS}$ as described above, `systems` can be installed as 
+After installing $\texttt{flucs}$ as described above, `systems` can be installed as
 plugins in the same virtual environment.
 
 For example, if using `pip`:
@@ -94,6 +105,8 @@ $ pip install -e .[cuda13] --group dev
 
 The `dev` group will be installed automatically when installing with `uv sync`.
 
+### Formatting
+
 The project is formatted and linted using [Ruff](https://docs.astral.sh/ruff/). 
 It is recommended that developers make use of these tools, as any pull-requests 
 failing these checks will be blocked from merging.
@@ -110,6 +123,34 @@ To lint the a specific file:
 $ ruff check <path to file> [--fix]
 ```
 
-The `--fix` flag is optional, and will automatically correct many issues. Note that 
-both the `format` and `check` commands will also apply recursively if run on a directory 
-(such as `flucs/src`). 
+The `--fix` flag is optional, and will automatically correct many issues. Note 
+that  both the `format` and `check` commands will also apply recursively if run 
+on a directory (such as `flucs/src`). 
+
+### Testing
+
+From the repository directory, run `pytest` for the default suite. For more 
+information about test coverage, markers, and commands to select other tests, 
+use:
+
+```console
+$ pytest --flucs-help
+```
+
+System and solver repositories can reuse the help guide, automatic test
+discovery, markers, and CUDA availability checks by adding this to their
+`tests/conftest.py`:
+
+```python
+pytest_plugins = ["flucs.testing.pytest_plugin"]
+```
+
+The plugin excludes slow tests by default and rejects unregistered markers;
+no additional pytest configuration is needed for either behaviour. An explicit
+`-m` expression, whether supplied on the command line, in `PYTEST_ADDOPTS`, or
+in repository configuration, replaces the default selection. Use `-m ""` to
+include every test.
+
+Tests should be marked explicitly, for example with `@pytest.mark.gpu`.
+Run `pytest --flucs-help` from that repository to list its own tests. From a
+parent directory, pass the repository path: `pytest <repository> --flucs-help`.
