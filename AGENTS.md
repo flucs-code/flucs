@@ -268,12 +268,31 @@ tests/
   <system_name>/
     regression/
       test_<system_name>_regression.py
-      single/    # input, initial/final restarts, outputs, authentic log
-      double/    # corresponding double-precision reference run
+      <case_name>/
+        single/  # input, initial/final restarts, outputs, authentic log
+        double/  # corresponding double-precision reference run
     statistics/
       test_<system_name>_statistics.py
-      input.toml # plus reference outputs, log, and restart when produced
+      <case_name>/
+        input.toml # plus reference outputs, log, and restart when produced
 ```
+
+Name reference directories after the physical case using lowercase
+`snake_case`, with a paper/year prefix where it identifies a published setup.
+Use the same case name under regression and statistics for the same setup;
+precision belongs below the regression case. Add another case directory when
+adding a distinct reference run. Several tests may share one case, so the folder
+need not match a test function name. Keep test modules outside reference folders.
+
+Resolve references explicitly from the test module, for example:
+
+```python
+reference_dir = pl.Path(__file__).parent / "case_name" / precision
+```
+
+Each case contains its complete reference run; actual test output goes to an
+isolated directory such as `tmp_path`. See the selected solver guide for current
+case names and examples.
 
 ### Short evolution regression
 

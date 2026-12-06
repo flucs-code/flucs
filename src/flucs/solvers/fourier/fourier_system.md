@@ -298,6 +298,21 @@ KREHM's tests provide worked examples of single/double short restart evolution,
 scalar/spectral consistency, budgets, and statistical spectra/flux comparisons.
 Its metric choices and numerical limits are examples, not universal defaults.
 
+The current physical-system reference cases use these directories under both
+`regression/` and `statistics/` in each system's test directory:
+
+| System | Reference case |
+| --- | --- |
+| KREHM (`krehm_fourier`) | `imbalanced_no_barrier` |
+| Collisional ETG (`collisional_etg_fourier`) | `adkins2023_baseline` |
+| Cold-ion ITG (`cold_itg_2d_fourier`) | `ivanov2020_baseline` |
+
+Regression cases contain `single/` and `double/` reference runs. Statistical
+reference files live directly inside the named case directory. Test modules
+remain alongside the case directories; resolve each reference path explicitly.
+Add a distinct case directory for additional physical setups, following the
+layout in the core guide.
+
 For additional focused checks, an independent CPU linear matrix supports the
 existing health check. Nonlinear reference calculations must match derivative
 signs, FFT scaling, retained modes, and the chosen treatment of compound terms.
