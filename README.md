@@ -7,8 +7,7 @@ organisation. These repositories must be installed separately; see the instructi
 below.
 
 If you use any part of $\texttt{flucs}$ in your research, including the core
-repository or any of its system repositories in the
-[flucs-code](https://github.com/flucs-code) organisation, please cite:
+repository or any of its system repositories, please cite:
 
 > T. Adkins and P. G. Ivanov (2026), *flucs: a modular GPU-native framework for
 fluid and plasma turbulence*, [arXiv:2610.40794v1](https://arxiv.org/abs/2610.40794v1).
