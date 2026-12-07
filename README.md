@@ -16,6 +16,12 @@ Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
 Please also follow any additional citation guidance provided by the system
 plugin you use.
 
+An AGENTS.md file is available for inspecting and modifying the code base using 
+agentic AI tools. It includes details of the code structure, recommendations on
+best-practise implementation, and common pitfalls to avoid. It is recommended that
+you prompt your agents to read this file before asking them details about the code,
+as doing so will reduce token usage.
+
 ## Installation
 
 The following dependencies must be installed prior to installing $\texttt{flucs}$:
