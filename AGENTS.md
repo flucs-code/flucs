@@ -170,6 +170,67 @@ diagnostic scheduling/caches, output writers, restart management, and common
 analysis/testing tools. Reuse these rather than introducing parallel machinery.
 Kernel/module utilities are in [utilities/cupy.py](src/flucs/utilities/cupy.py).
 
+## Variable names, comments, and code organisation
+
+Follow the maintained Python and CUDA implementations when writing a new
+system. Use the closest existing system as a style example, with KREHM as
+the primary reference. Keep the calculation readable as a sequence of
+physical and numerical operations.
+
+### Variable names
+
+- Use descriptive names for implementation details, data collections,
+  intermediate calculations, and control flags. Prefer names such as
+  `previous_fields`, `spectral_indices`, and `time_derivative_scales`.
+  Names should communicate what a value represents and its role.
+- Retain established mathematical notation where it makes equations easier
+  to follow: `phi`, `apar`, `T`, `kx`, `ky`, `kz`, `dt`, and `dWdt` are
+  appropriate. Short loop indices are appropriate in small mathematical
+  loops. Explain unfamiliar symbols or abbreviations when introducing them.
+- Include distinctions that matter to correctness: current versus previous
+  fields, actual versus reference data, real versus Fourier space, or
+  individual contributions versus totals.
+- In CUDA, follow nearby storage conventions, including `_global` for
+  global-memory arrays and descriptive names for values loaded locally.
+  Preserve established `real_`, `dft_`, index, and field naming conventions.
+- Give nontrivial intermediate expressions meaningful names, such as
+  `phi_contribution` or `gamma_factor`. Avoid generic names such as `tmp`
+  or `data` outside a small scope where their meaning is unambiguous.
+- Keep terminology consistent between Python, CUDA, configuration, and
+  diagnostics. Preserve required interface names and established physical
+  notation; avoid unrelated renaming when making a focused change.
+
+### Comments and documentation
+
+- Divide calculations into logical blocks separated by blank lines.
+  Introduce each substantial block with a concise comment describing its
+  purpose. Comments such as `Get fields`, `Indices and wavenumbers`,
+  `Calculate nonlinear terms`, and `Save diagnostics` match existing style.
+- Use these comments to make the sequence of operations easy to follow.
+  Add explanations of why a choice is necessary when that is less obvious.
+  Avoid commenting every individual assignment.
+- Explain physical definitions, sign conventions, normalisations, and
+  non-obvious factors. Reference the relevant equation or scientific source
+  where it helps connect the implementation to the model.
+- Document assumptions that affect correctness, including array layout,
+  field ordering, padded modes, memory aliasing, and synchronisation.
+  Keep explanations beside the code that relies on those assumptions.
+- Follow nearby module, class, and function docstring conventions. Document
+  non-obvious inputs, outputs, shapes, and side effects; use the existing
+  Parameters/Returns style where a fuller interface description is useful.
+- Update comments and docstrings when changing the implementation.
+
+### Section separators
+
+- Preserve the file's existing separator style and hierarchy. Core Python
+  commonly uses hash banners for major sections and dashed comment banners
+  for subsections; CUDA commonly uses slash banners around section titles.
+- Use separators to group substantial areas such as configuration, solver
+  functions, model helpers, forcing, and diagnostics. Use short block
+  comments within functions.
+- Copy the surrounding width and indentation. Do not introduce a new banner
+  style or add large separators around every small operation.
+
 ## Implement a physical system plugin
 
 1. Establish the equations, normalisation, fields, parameters, and physical
