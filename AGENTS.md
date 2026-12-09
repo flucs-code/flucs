@@ -145,14 +145,16 @@ Defaults live in TOML files alongside system classes with matching module stems.
 They are loaded through the class hierarchy: generic system, solver-specific
 system base, then physical system. User TOML is applied over defaults, followed
 by command-line overrides. Dotted access such as `input['time.dt_max']` reads the
-resolved configuration. New settings need defaults at the appropriate layer.
+resolved configuration. Inherit shared solver defaults and use the system TOML
+for model defaults. Set case-specific resolution, diagnostic selections, and
+output cadence in the run input.
 
 Solver/system classes are selected from the input file during construction;
 command-line overrides are not a general mechanism to replace those types.
 Resolved input becomes read-only after initialisation. Conversion uses default
-value types and is not a complete physical schema validator: model code must
-validate ranges, finiteness, dimensions, and cross-parameter constraints. Check
-conversion before relying on a guard to reject the original input value.
+value types. During setup, validate user-supplied ranges, finiteness, dimensions,
+and cross-parameter constraints as required by the model. Check conversion
+before relying on a guard to reject the original input value.
 
 `FlucsInput` constructs and links the system/solver. Construction interprets
 input but does not itself execute a simulation. The solver's `run()` controls
@@ -172,17 +174,20 @@ Kernel/module utilities are in [utilities/cupy.py](src/flucs/utilities/cupy.py).
 
 ## Variable names, comments, and code organisation
 
-Follow the maintained Python and CUDA implementations when writing a new
-system. Use the closest existing system as a style example, with KREHM as
-the primary reference. Keep the calculation readable as a sequence of
-physical and numerical operations.
+Before writing a system, open the corresponding maintained Python, CUDA, TOML,
+diagnostic, and postprocessing files for the pieces you are implementing. Use
+KREHM as the primary example for Fourier systems and use the solver guide to
+find the relevant files. Use their method order, section structure, and naming
+as a starting point. Adapt the parts that differ because of the model or solver
+contract.
 
 ### Variable names
 
 - Use descriptive names for implementation details, data collections,
   intermediate calculations, and control flags. Prefer names such as
-  `previous_fields`, `spectral_indices`, and `time_derivative_scales`.
-  Names should communicate what a value represents and its role.
+  `spectral_indices` and `time_derivative_scales`. Carry established lifecycle
+  names such as `current_dt`, `current_time`, `current_step`, and `fields` through
+  model code and diagnostics.
 - Retain established mathematical notation where it makes equations easier
   to follow: `phi`, `apar`, `T`, `kx`, `ky`, `kz`, `dt`, and `dWdt` are
   appropriate. Short loop indices are appropriate in small mathematical
@@ -203,20 +208,17 @@ physical and numerical operations.
 ### Comments and documentation
 
 - Divide calculations into logical blocks separated by blank lines.
-  Introduce each substantial block with a concise comment describing its
-  purpose. Comments such as `Get fields`, `Indices and wavenumbers`,
-  `Calculate nonlinear terms`, and `Save diagnostics` match existing style.
-- Use these comments to make the sequence of operations easy to follow.
-  Add explanations of why a choice is necessary when that is less obvious.
-  Avoid commenting every individual assignment.
-- Explain physical definitions, sign conventions, normalisations, and
-  non-obvious factors. Reference the relevant equation or scientific source
-  where it helps connect the implementation to the model.
-- Document assumptions that affect correctness, including array layout,
-  field ordering, padded modes, memory aliasing, and synchronisation.
-  Keep explanations beside the code that relies on those assumptions.
-- Follow nearby module, class, and function docstring conventions. Document
-  non-obvious inputs, outputs, shapes, and side effects; use the existing
+  Reuse the reference file's short comments for equivalent operations, such as
+  `Get fields` or `Check if we are within bounds`. Use a short physical comment
+  where the calculation differs.
+- State the equation in the system class docstring. Use compact mathematical
+  notation beside the relevant code to explain physical definitions, signs,
+  normalisations, and non-obvious factors.
+- Document array layout, field ordering, padded modes, memory aliasing, and
+  synchronisation beside the code that depends on them. List fixed buffer
+  slots at their allocation or kernel registration.
+- Put opening and closing triple quotes on their own lines. Document
+  non-obvious inputs, outputs, shapes, and side effects. Use the existing
   Parameters/Returns style where a fuller interface description is useful.
 - Update comments and docstrings when changing the implementation.
 
@@ -235,15 +237,19 @@ physical and numerical operations.
 
 1. Establish the equations, normalisation, fields, parameters, and physical
    constraints from the scientific references.
-2. Select a solver and read its guide. Use its recommended implementation example
-   and system base class; keep physical terms out of the shared solver.
-3. Create an installable package with a `flucs.systems` entry point. Keep matching
-   Python/CUDA/default-TOML resources available in the installed package.
-4. Implement parameter validation, equations, initialisation, and optional hooks
-   according to the selected solver's contract. Preserve parent lifecycle work.
+2. Select a solver and read its guide. Use its recommended implementation and
+   base class. Keep physical terms in the system plugin.
+3. Follow the packaging layout of a maintained plugin and register the class in
+   `flucs.systems`. Verify that the built wheel includes the matching CUDA and
+   default TOML files. Add package-data configuration only if the existing build
+   setup needs it to ship those resources.
+4. Implement the equations, initialisation, and required hooks using the solver
+   contract. Preserve parent lifecycle work. Document the shape, dtype, ordering,
+   and mutability expected by helpers and rely on the established contracts for
+   solver-owned arrays in hot paths.
 5. Add physical diagnostics, forcing, and postprocessing as required.
-6. Install, verify discovery, and build regression/statistical tests using the
-   shared infrastructure below.
+6. Install and verify discovery. Use the shared infrastructure below for
+   regression and statistical tests when they are in scope.
 
 A plugin's `pyproject.toml` registration has this form:
 
@@ -252,8 +258,12 @@ A plugin's `pyproject.toml` registration has this form:
 MySystem = "my_plugin.my_system:MySystem"
 ```
 
-The solver guide supplies its class layout, signatures, numerical conventions,
-and verification examples. Keep those details with that solver's implementation.
+The solver guide supplies the class layout, signatures, and numerical
+conventions. For example, in a Fourier system keep the CPU reference arrays in
+the solver's native component order. Spell out small, fixed loads or stores
+where they make packed buffers, physical directions, or aliasing easier to
+follow. Use reusable helpers for repeated mathematical operations such as a
+curl or projection.
 
 ## Diagnostics, output, restarts, and analysis
 
@@ -265,9 +275,14 @@ variables/dimensions with `FlucsDiagnosticVariable`, and declare configurable
 options in `option_defaults`. Follow a maintained diagnostic for registration,
 calculation, caching, and any required CUDA functors.
 
-Reuse the selected solver's common diagnostics and reductions. Check their
-weighting, domain, and normalisation contracts. Keep scalar, spectral, and flux
-definitions consistent; diagnostic transformations must not mutate evolved state.
+Reuse the solver's common diagnostics and call its reduction API directly so
+the functor, input arguments, and output type are visible. Check the weighting,
+domain, and normalisation. Use `self.system` directly. For scalar budgets,
+calculate and save each physical term in the same block. Save an exact zero for
+an inactive term in the declared budget and leave a measured derivative
+undefined when there is no previous sample. Skip expensive work for disabled
+terms. Keep scalar, spectral, and flux definitions consistent, and preserve
+evolved state during diagnostic transformations.
 
 Each `output.<name>` selects a writer, diagnostics, and `save_steps`. Sampling
 caches diagnostic data; `output.write_steps` controls disk writes. Frequent
@@ -310,13 +325,18 @@ Discovery combines generic, solver, and system scripts; select from the current
 listing rather than hard-coding indices. Arguments after `--postprocess` go to
 the script. Helpers named `_*.py` are excluded from script discovery.
 
-Use `FlucsPostProcessing` for parser construction, file discovery, NetCDF loading,
-complex reconstruction, and saving. Its loaders can concatenate run groups and
-return restart boundaries: preserve those boundaries when differencing or
-averaging and inspect input changes across groups. Do not integrate across gaps
-or restart discontinuities. Follow the nearest maintained script's save options;
-`post.save()` only saves when a save destination is supplied. Use physical
-normalisations consistent with saved diagnostics, not assumptions about forcing.
+Start an analogous plot from the corresponding maintained script. Keep its
+parser structure, explicit data loads and plotting calls, axis settings, and
+save flow. Change the keys, labels, normalisation, and budget terms required by
+the model, along with any requested plotting changes. Keep scripts standalone
+using `FlucsPostProcessing` for parser construction, file discovery, NetCDF
+loading, complex reconstruction, and saving. A small argument-to-key mapping
+can serve several diagnostics with the same plot.
+
+Preserve the restart boundaries returned by the loaders when differencing or
+averaging, and inspect input changes across groups. Do not integrate across
+gaps or restart discontinuities. `post.save()` only saves when a save destination
+is supplied. Use physical normalisations consistent with the saved diagnostics.
 
 ## System tests: regression and statistics
 
@@ -518,8 +538,10 @@ ruff format --check src tests
 
 Start validation with relevant checks and selected tests. Use appropriate CUDA
 resources for GPU execution; a CPU parse/lint check does not compile model CUDA.
-Inspect the current CI workflows rather than assuming they cover every local
-check or hardware path.
+Inspect the current CI workflows for their local checks and hardware coverage.
+When reviewing a new system or substantial rewrite, compare the changed files
+with their maintained counterparts and check that departures from their
+structure or conventions are explained by the model, interface, or task.
 
 Before changing a shared interface, inspect Python definitions/overrides/callers,
 CUDA declarations/implementations, every supported timestepper, and affected
