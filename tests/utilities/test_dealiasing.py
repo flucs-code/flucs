@@ -54,7 +54,7 @@ def test_dealiased_multiplication_rfft(
     monkeypatch, backend, precision, direction
 ):
     """
-    Squaring 1 + cos(4c) retains its low modes without aliasing cos(8x).
+    Squaring 1 + cos(4c) retains its low modes without aliasing cos(8c).
     """
 
     # Construct f = 1 + cos(4c) on a 12-point grid in each direction.
