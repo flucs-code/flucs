@@ -2303,7 +2303,9 @@ class FourierSystem(FlucsSystem):
                 )
 
         # Calculate eigenvalues of linear matrix
-        eigvals = self.compute_linear_eigensystem()["eigvals"]
+        eigvals = self.compute_linear_eigensystem(return_eigvals_only=True)[
+            "eigvals"
+        ]
         eigvals = eigvals[:, solved_grid_mask]
         eigvals = np.sort(eigvals, axis=0)
         max_growth = np.max(eigvals.imag)
@@ -2940,7 +2942,9 @@ class FourierSystem(FlucsSystem):
 
         return None
 
-    def compute_linear_eigensystem(self) -> dict[str, np.ndarray]:
+    def compute_linear_eigensystem(
+        self, *, return_eigvals_only: bool = False
+    ) -> dict[str, np.ndarray | None]:
         """
         Computes both the eigenvalues and (normalised) eigenvectors
         of the linear matrix used by the solver.
@@ -2953,10 +2957,18 @@ class FourierSystem(FlucsSystem):
 
         The eigensystem is calculated only on the solved Fourier grid. The
         returned arrays use the full Fourier grid, with padded modes set to
-        zero.
+        zero. If return_eigvals_only is True, the eigenvectors and their
+        inverse are returned as None.
         """
 
+        # Reuse the full eigensystem if it has already been computed.
         if self.linear_eigensystem is not None:
+            if return_eigvals_only:
+                return {
+                    "eigvals": self.linear_eigensystem["eigvals"],
+                    "eigvecs": None,
+                    "eigvecs_inverse": None,
+                }
             return self.linear_eigensystem
 
         # Handle matrix from solver
@@ -2965,6 +2977,24 @@ class FourierSystem(FlucsSystem):
         linear_matrix = linear_matrix[..., solved_grid_mask]
         linear_matrix = np.moveaxis(linear_matrix, (0, 1), (-2, -1))
         # (nfields, nfields, n_solved) -> (n_solved, nfields, nfields)
+
+        # Calculate the frequencies without constructing an eigenvector basis.
+        if return_eigvals_only:
+            eigvals = (-1j * np.linalg.eigvals(linear_matrix)).T
+
+            # Embed the frequencies in the full grid, leaving padded modes zero.
+            eigvals_full = np.zeros(
+                (self.number_of_fields, *self.half_tuple),
+                dtype=self.complex,
+            )
+            eigvals_full[:, solved_grid_mask] = eigvals
+
+            # Leave the cache available for a later full eigensystem calculation.
+            return {
+                "eigvals": eigvals_full,
+                "eigvecs": None,
+                "eigvecs_inverse": None,
+            }
 
         eigvals, eigvecs = np.linalg.eig(linear_matrix)
 
