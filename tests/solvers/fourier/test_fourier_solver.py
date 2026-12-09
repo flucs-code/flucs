@@ -250,6 +250,7 @@ def test_linear_evolution(
 @pytest.mark.gpu
 @pytest.mark.slow
 @pytest.mark.parametrize("precision", ("single", "double"))
+@pytest.mark.parametrize("method", ("ssprk3", "ssprk3e", "rk4"))
 @pytest.mark.parametrize(
     "precompute",
     (False, True),
@@ -260,6 +261,7 @@ def test_nonlinear_evolution(
     tmp_path,
     monkeypatch,
     precision,
+    method,
     precompute,
 ):
     """
@@ -282,7 +284,7 @@ def test_nonlinear_evolution(
         "time.dt_mult_steps": 4,
         "time.dt_method": "discrete" if precompute else "continuous",
         # Timestepping
-        "timestepping.method": "ssprk3e",
+        "timestepping.method": method,
         "timestepping.precompute_linear_matrix": precompute,
         # Init
         "init.amplitude": 0.25,
@@ -377,7 +379,7 @@ def test_nonlinear_evolution(
         time_tolerance = 64 * np.finfo(system.time_float).eps * actual_time
         assert abs(float(system.current_time) - actual_time) <= time_tolerance
 
-    # Allow third-order timestep error and precision-dependent roundoff.
+    # Allow timestep error and precision-dependent roundoff.
     error = np.linalg.norm(actual - reference) / np.linalg.norm(reference)
     tolerance = max(1e-7, roundoff_tolerance)
 
