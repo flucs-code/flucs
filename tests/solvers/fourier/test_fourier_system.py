@@ -115,6 +115,7 @@ def test_two_thirds_product(
     tmp_path,
     precision,
     fft_wrapper,
+    tolerance,
 ):
     """
     Dealiased modes agree with an over-padded reference.
@@ -145,7 +146,7 @@ def test_two_thirds_product(
             product,
             reference,
             rtol=0,
-            atol=system.tolerance,
+            atol=64 * tolerance,
             equal_nan=False,
         )
 
@@ -168,6 +169,7 @@ def test_two_thirds_boundary(
     precision,
     n_unpadded,
     is_safe,
+    tolerance,
 ):
     """
     Products alias only beyond the maximum safe retained bandwidth.
@@ -207,9 +209,9 @@ def test_two_thirds_boundary(
 
         # Safe cases are round-off limited; the next bandwidth must alias.
         if is_safe:
-            assert error <= system.tolerance
+            assert error <= 64 * tolerance
         else:
-            assert error > system.tolerance
+            assert error > 64 * tolerance
 
 
 # ------------------------------------------------------------------------------
@@ -234,6 +236,7 @@ def test_spherical_phase_shift_boundary(
     precision,
     radius_squared,
     is_safe,
+    tolerance,
 ):
     """
     Spherical phase-shift products alias beyond the safe truncation radius.
@@ -270,9 +273,9 @@ def test_spherical_phase_shift_boundary(
 
         # The shell admitted above 2/9 must introduce detectable aliasing.
         if is_safe:
-            assert error <= system.tolerance
+            assert error <= 64 * tolerance
         else:
-            assert error > system.tolerance
+            assert error > 64 * tolerance
 
 
 # ------------------------------------------------------------------------------
@@ -297,6 +300,7 @@ def test_polyhedral_phase_shift_boundary(
     precision,
     max_sum,
     is_safe,
+    tolerance,
 ):
     """
     Polyhedral phase-shift products alias beyond the safe pairwise cutoff.
@@ -333,9 +337,9 @@ def test_polyhedral_phase_shift_boundary(
 
         # The shell admitted above 2/3 must introduce detectable aliasing.
         if is_safe:
-            assert error <= system.tolerance
+            assert error <= 64 * tolerance
         else:
-            assert error > system.tolerance
+            assert error > 64 * tolerance
 
 
 # ------------------------------------------------------------------------------
@@ -355,6 +359,7 @@ def test_phase_shift_memory_models(
     precision,
     truncation,
     fft_wrapper,
+    tolerance,
 ):
     """
     Supported FFT wrappers and memory layouts produce the same product.
@@ -408,7 +413,7 @@ def test_phase_shift_memory_models(
                 product,
                 reference,
                 rtol=0,
-                atol=system.tolerance,
+                atol=64 * tolerance,
                 equal_nan=False,
             )
 

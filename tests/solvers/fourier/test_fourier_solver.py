@@ -76,6 +76,7 @@ def test_linear_evolution(
     precision,
     method,
     precompute,
+    tolerance,
 ):
     """
     Evolve TestFourierSystem linearly with mixed hyperdissipation
@@ -232,12 +233,12 @@ def test_linear_evolution(
         assert system.current_dt == dt
 
         # A small number of steps leave roundoff as the dominant error source.
-        tolerance = 64 * np.finfo(system.float).eps
+        atol = 64 * tolerance
         npt.assert_allclose(
             actual,
             expected,
             rtol=0,
-            atol=tolerance,
+            atol=atol,
             equal_nan=False,
         )
 
@@ -263,6 +264,7 @@ def test_nonlinear_evolution(
     precision,
     method,
     precompute,
+    tolerance,
 ):
     """
     Evolve TestFourierSystem nonlinearly with forcing and damping
@@ -335,7 +337,7 @@ def test_nonlinear_evolution(
         solver.run()
         actual = system.get_fields().get()
         actual_time = float(system.current_time)
-        roundoff_tolerance = 64 * np.finfo(system.float).eps
+        roundoff_tolerance = 64 * tolerance
 
         # Check that the timestep has actually changed
         assert actual_time >= final_time
@@ -381,6 +383,5 @@ def test_nonlinear_evolution(
 
     # Allow timestep error and precision-dependent roundoff.
     error = np.linalg.norm(actual - reference) / np.linalg.norm(reference)
-    tolerance = max(1e-7, roundoff_tolerance)
 
-    assert error < tolerance
+    assert error < max(1e-7, roundoff_tolerance)

@@ -16,11 +16,19 @@ from flucs.testing import create_test_system
 
 
 @pytest.fixture(scope="module", params=("single", "double"))
-def compiled_reductions(request, test_fourier_system, tmp_path_factory):
+def precision(request):
+    """
+    Share the selected precision between reductions and tolerance fixtures.
+    """
+    return request.param
+
+
+@pytest.fixture(scope="module")
+def compiled_reductions(precision, test_fourier_system, tmp_path_factory):
     """
     Compile registered real and complex reductions once per precision.
     """
-    io_path = tmp_path_factory.mktemp(f"reductions_{request.param}")
+    io_path = tmp_path_factory.mktemp(f"reductions_{precision}")
     input_path = io_path / "reductions.toml"
     input_path.write_text(
         """\
@@ -51,7 +59,7 @@ def compiled_reductions(request, test_fourier_system, tmp_path_factory):
     )
     override = {
         # Setup
-        "setup.precision": request.param,
+        "setup.precision": precision,
     }
 
     with create_test_system(input_path, io_path, override=override) as (
@@ -192,7 +200,7 @@ def compiled_reductions(request, test_fourier_system, tmp_path_factory):
 @pytest.mark.parametrize(
     "complex_output", (False, True), ids=("real", "complex")
 )
-def test_scalar_reduction(compiled_reductions, complex_output):
+def test_scalar_reduction(compiled_reductions, complex_output, tolerance):
     """
     Sum ky=0 contributions once and positive-ky contributions twice.
     """
@@ -218,7 +226,7 @@ def test_scalar_reduction(compiled_reductions, complex_output):
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result[0], expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result[0], expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )
 
 
@@ -232,7 +240,9 @@ def test_scalar_reduction(compiled_reductions, complex_output):
 @pytest.mark.parametrize(
     "complex_output", (False, True), ids=("real", "complex")
 )
-def test_axis_reduction(compiled_reductions, reduction_output, complex_output):
+def test_axis_reduction(
+    compiled_reductions, reduction_output, complex_output, tolerance
+):
     """
     Retain the requested axis and sum the other two with half-grid weighting.
     """
@@ -274,7 +284,7 @@ def test_axis_reduction(compiled_reductions, reduction_output, complex_output):
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result, expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result, expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )
 
 
@@ -286,7 +296,7 @@ def test_axis_reduction(compiled_reductions, reduction_output, complex_output):
     "complex_output", (False, True), ids=("real", "complex")
 )
 def test_axis_cumulative_reduction(
-    compiled_reductions, reduction_output, complex_output
+    compiled_reductions, reduction_output, complex_output, tolerance
 ):
     """
     Fold signed modes before accumulating towards larger absolute wavenumbers.
@@ -334,7 +344,7 @@ def test_axis_cumulative_reduction(
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result, expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result, expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )
 
 
@@ -349,7 +359,7 @@ def test_axis_cumulative_reduction(
     "complex_output", (False, True), ids=("real", "complex")
 )
 def test_axis_pair_reduction(
-    compiled_reductions, reduction_output, complex_output
+    compiled_reductions, reduction_output, complex_output, tolerance
 ):
     """
     Retain two signed axes with the appropriate half-grid weighting.
@@ -397,7 +407,7 @@ def test_axis_pair_reduction(
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result, expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result, expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )
 
 
@@ -414,7 +424,9 @@ def test_axis_pair_reduction(
 @pytest.mark.parametrize(
     "complex_output", (False, True), ids=("real", "complex")
 )
-def test_shell_reduction(compiled_reductions, reduction_output, complex_output):
+def test_shell_reduction(
+    compiled_reductions, reduction_output, complex_output, tolerance
+):
     """
     Place known contributions into perpendicular and isotropic shells.
     """
@@ -472,7 +484,7 @@ def test_shell_reduction(compiled_reductions, reduction_output, complex_output):
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result, expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result, expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )
 
 
@@ -482,7 +494,7 @@ def test_shell_reduction(compiled_reductions, reduction_output, complex_output):
     "complex_output", (False, True), ids=("real", "complex")
 )
 def test_shell_reduction_boundaries(
-    compiled_reductions, reduction_output, complex_output
+    compiled_reductions, reduction_output, complex_output, tolerance
 ):
     """
     Include lower edges and exclude upper edges in half-open shell bins.
@@ -513,5 +525,5 @@ def test_shell_reduction_boundaries(
 
     assert result.dtype == contributions.dtype
     npt.assert_allclose(
-        result, expected, rtol=0, atol=system.tolerance, equal_nan=False
+        result, expected, rtol=0, atol=64 * tolerance, equal_nan=False
     )

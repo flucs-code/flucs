@@ -51,7 +51,7 @@ def test_next_smooth_number(n, primes, expected):
 @pytest.mark.parametrize("precision", ("single", "double"))
 @pytest.mark.parametrize("direction", ("z", "x", "y"))
 def test_dealiased_multiplication_rfft(
-    monkeypatch, backend, precision, direction
+    monkeypatch, backend, precision, direction, tolerance
 ):
     """
     Squaring 1 + cos(4c) retains its low modes without aliasing cos(8c).
@@ -108,12 +108,12 @@ def test_dealiased_multiplication_rfft(
         product = product.get()
 
     # Check every coefficient, including the zeros where aliases would appear.
-    tolerance = 64 * np.finfo(field_fourier.real.dtype).eps
+    atol = 64 * tolerance
     assert product.dtype == np.dtype(complex_type)
     npt.assert_allclose(
         product,
         expected,
         rtol=0,
-        atol=tolerance,
+        atol=atol,
         equal_nan=False,
     )
