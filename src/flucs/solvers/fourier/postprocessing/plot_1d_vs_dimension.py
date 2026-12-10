@@ -34,11 +34,11 @@ def plot_1d_vs_dimension(post, args):
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from netCDF file
-        time = post.load_netcdf_variable(
+        time, boundaries, _ = post.load_netcdf_variable(
             nc_path,
             "time",
             groups=groups,
-        )[0]
+        )
         data, _, dims_dicts = post.load_netcdf_variable(
             nc_path,
             variable,
@@ -63,7 +63,16 @@ def plot_1d_vs_dimension(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
-        data_avg = np.nanmean(data[mask_time], axis=0)
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
+        data_avg = post.avg(
+            data[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
 
         # Plot data
         ax.plot(
