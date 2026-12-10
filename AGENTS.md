@@ -455,10 +455,18 @@ The [pytest plugin](src/flucs/testing/pytest_plugin.py) provides:
 - GPU skips when CUDA is unavailable; compilation/numerical failures after a
   successful probe remain failures.
 - Automatically collected suite inventory through `--flucs-help`.
+- A `tolerance(precision)` fixture returning `np.finfo(dtype).eps`, with
+  `"single"` selecting `np.float32` and `"double"` selecting `np.float64`.
+
+Tests requesting `tolerance` must supply `precision` through parametrization or
+another fixture. The returned value is machine epsilon; choose justified
+multipliers and absolute scales in the consuming test. Keep
+`tests/conftest.py` loading the plugin even when it defines no local fixtures,
+and remove duplicated epsilon fixtures from system repositories.
 
 It does not supply physical expectations, reference data, or universal numerical
 tolerances. Keep those in the system repository. Avoid duplicating the plugin's
-marker policy, CUDA probes, or help inventory locally.
+epsilon fixture, marker policy, CUDA probes, or help inventory locally.
 
 [create_test_system](src/flucs/testing/__init__.py) copies an input into a
 caller-supplied directory and constructs real input, solver, and system objects:
