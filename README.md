@@ -113,7 +113,7 @@ The `dev` group will be installed automatically when installing with `uv sync`.
 ### Formatting
 
 The project is formatted and linted using [Ruff](https://docs.astral.sh/ruff/). 
-It is recommended that developers make use of these tools, as any pull-requests 
+It is recommended that developers make use of these tools, as any pull requests 
 failing these checks will be blocked from merging.
 
 To format a specific file:

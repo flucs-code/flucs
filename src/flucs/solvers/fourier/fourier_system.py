@@ -2989,7 +2989,7 @@ class FourierSystem(FlucsSystem):
             )
             eigvals_full[:, solved_grid_mask] = eigvals
 
-            # Leave the cache available for a later full eigensystem calculation.
+            # Leave the cache available for a full eigensystem calculation.
             return {
                 "eigvals": eigvals_full,
                 "eigvecs": None,
