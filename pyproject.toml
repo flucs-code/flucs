@@ -28,7 +28,6 @@ cuda13 = ["cupy-cuda13x", "nvmath-python[cu13]"]
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    { include-group = "docs" },
 ]
 lint = [
     "ruff",
@@ -37,13 +36,12 @@ test = [
     "pytest",
     "pytest-cov",
 ]
-docs = [
-    "sphinx",
-    "sphinx-rtd-theme",
-]
 
 [tool.ruff]
 line-length = 80
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["setuptools", "setuptools_scm"]

@@ -5,8 +5,8 @@ type: software
 license: MIT
 
 message: >-
-  If you use any part of the flucs codebase in your work,
-  please cite it using the metadata contained in this file.
+  If you use any part of flucs in your research, including the core
+  repository or any of its system repositories, please cite the paper below.
 
 authors:
   - given-names: Toby
@@ -21,9 +21,21 @@ authors:
     affiliation: 'UKAEA, University of Oxford'
     orcid: 'https://orcid.org/0000-0001-9720-4357'
 
-  - given-names: Liam
+  - given-names: Ruth
     family-names: Pattinson
-    email: liam.pattinson@york.ac.uk
     affiliation: University of York
     orcid: 'https://orcid.org/0000-0001-8604-6904'
 
+preferred-citation:
+  type: article
+  title: 'flucs: a modular GPU-native framework for fluid and plasma turbulence'
+  authors:
+    - family-names: Adkins
+      given-names: T.
+      orcid: 'https://orcid.org/0000-0001-5028-8047'
+    - family-names: Ivanov
+      given-names: P. G.
+      orcid: 'https://orcid.org/0000-0001-9720-4357'
+  year: 2026
+  doi: 10.48550/arXiv.2610.40794
+  url: 'https://arxiv.org/abs/2610.40794v1'
