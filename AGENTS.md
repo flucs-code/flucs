@@ -338,6 +338,13 @@ averaging, and inspect input changes across groups. Do not integrate across
 gaps or restart discontinuities. `post.save()` only saves when a save destination
 is supplied. Use physical normalisations consistent with the saved diagnostics.
 
+Use `post.avg(values, coordinate, ...)` and `post.std(values, coordinate, ...)`
+for coordinate-weighted statistics of unevenly sampled outputs. Both accept
+`axis`, loader `boundaries`, and `ignore_nan=False`. With `ignore_nan=True`,
+intervals with a missing endpoint contribute neither integral nor duration.
+Pass adjusted boundary indices when selecting a subset of samples. These
+helpers do not interpolate window edges or validate cross-group input changes.
+
 ## System tests: regression and statistics
 
 **Build physical-system testing around regression and statistical runtime tests,
