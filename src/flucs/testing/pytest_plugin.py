@@ -6,6 +6,7 @@ import os
 import pathlib as pl
 import shlex
 
+import numpy as np
 import pytest
 
 from flucs import cupy as cp
@@ -215,3 +216,19 @@ def pytest_runtest_setup(item):
     reason = item.session.stash[_GPU_UNAVAILABLE_REASON]
     if reason is not None:
         pytest.skip(reason)
+
+
+################################################################################
+# Fixtures
+################################################################################
+
+
+@pytest.fixture
+def tolerance(precision):
+    """
+    Machine epsilon for the selected precision.
+
+    Tests supply precision and choose their own tolerance multipliers.
+    """
+    dtype = {"single": np.float32, "double": np.float64}[precision]
+    return np.finfo(dtype).eps

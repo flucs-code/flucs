@@ -642,6 +642,186 @@ class FlucsPostProcessing:
 
         return values, boundary_indices_real, dims_dicts_real
 
+    @staticmethod
+    def _coordinate_integral(
+        values: np.ndarray,
+        coordinate: np.ndarray,
+        *,
+        axis: int = 0,
+        boundaries: Sequence[int] | None = None,
+        ignore_nan: bool = False,
+        average: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Integrate independent segments and calculate their covered coordinate
+        span.
+
+        If average is supplied, integrate squared absolute deviations from
+        that average. Temporary arrays are limited to one segment at a time.
+        """
+
+        # Put the integration axis first
+        values = np.moveaxis(np.asarray(values), axis, 0)
+        coordinate = np.asarray(coordinate, dtype=np.float64)
+        result_dtype = np.result_type(values.dtype, np.float64)
+
+        # Check that samples match their coordinate
+        if coordinate.ndim != 1 or coordinate.size != values.shape[0]:
+            raise ValueError(
+                "Coordinate must be one-dimensional and match "
+                "the selected axis."
+            )
+
+        # Split data at restart boundaries
+        split_indices = [] if boundaries is None else list(boundaries)
+        value_segments = np.split(values, split_indices, axis=0)
+        coordinate_segments = np.split(coordinate, split_indices)
+
+        # Initialise integrals and covered coordinate spans
+        result_shape = values.shape[1:]
+        integral_dtype = np.float64 if average is not None else result_dtype
+
+        integral = np.zeros(result_shape, dtype=integral_dtype)
+        span = np.zeros(result_shape, dtype=np.float64)
+
+        # Integrate each segment independently
+        for segment_values, segment_coordinate in zip(
+            value_segments, coordinate_segments, strict=True
+        ):
+            # Skip segments with fewer than two samples, which cannot be
+            # integrated
+            if segment_coordinate.size < 2:
+                continue
+
+            widths = np.diff(segment_coordinate)
+            if not np.all(np.isfinite(widths) & (widths > 0.0)):
+                raise ValueError(
+                    "Coordinate must be finite and increase strictly within "
+                    "each segment."
+                )
+            widths = widths.reshape((widths.size,) + (1,) * len(result_shape))
+            segment_values = segment_values.astype(result_dtype, copy=False)
+            left = segment_values[:-1]
+            right = segment_values[1:]
+
+            # Identify intervals with valid endpoint values
+            valid = True
+            if ignore_nan:
+                valid = ~np.isnan(left) & ~np.isnan(right)
+
+            # Calculate squared deviations when finding the variance
+            if average is not None:
+                segment_values = np.abs(segment_values - average) ** 2
+                left = segment_values[:-1]
+                right = segment_values[1:]
+
+            # Apply trapezoidal quadrature
+            interval_values = 0.5 * (left + right)
+            interval_values = np.where(valid, interval_values, 0.0)
+            integral += np.sum(interval_values * widths, axis=0)
+            span += np.sum(np.where(valid, widths, 0.0), axis=0)
+
+        return integral, span
+
+    @staticmethod
+    def avg(
+        values: np.ndarray,
+        coordinate: np.ndarray,
+        *,
+        axis: int = 0,
+        boundaries: Sequence[int] | None = None,
+        ignore_nan: bool = False,
+    ) -> np.ndarray:
+        """
+        Calculate a coordinate-weighted average using trapezoidal quadrature.
+
+        Parameters
+        ----------
+        values : np.ndarray
+            Sampled values. Accumulation uses at least double precision.
+        coordinate : np.ndarray
+            Finite, real, one-dimensional coordinate matching values along
+            axis. Must increase strictly within each segment.
+        axis : int
+            Axis over which to average.
+        boundaries : Sequence[int] | None
+            Segment boundaries returned by the NetCDF loader. Intervals
+            crossing boundaries are excluded, even at shared endpoints.
+        ignore_nan : bool
+            Whether to omit intervals with a NaN at either endpoint, removing
+            their duration separately for each component. Default is False.
+
+        Returns
+        -------
+        np.ndarray
+            Average with axis removed. Components with no covered duration
+            are NaN. No interpolation or extrapolation is performed.
+        """
+
+        # Calculate the integral and covered duration
+        integral, duration = FlucsPostProcessing._coordinate_integral(
+            values,
+            coordinate,
+            axis=axis,
+            boundaries=boundaries,
+            ignore_nan=ignore_nan,
+        )
+
+        # Normalise over the covered duration
+        average = np.full_like(integral, np.nan)
+        np.divide(integral, duration, out=average, where=duration > 0.0)
+
+        return average
+
+    @staticmethod
+    def std(
+        values: np.ndarray,
+        coordinate: np.ndarray,
+        *,
+        axis: int = 0,
+        boundaries: Sequence[int] | None = None,
+        ignore_nan: bool = False,
+    ) -> np.ndarray:
+        """
+        Calculate a coordinate-weighted population standard deviation.
+
+        Arguments and interval weighting match avg. Trapezoidal quadrature
+        is applied to squared absolute deviations at the samples, rather
+        than to the square of an interpolant. Complex values give a real
+        standard deviation. There is no sample-count correction.
+
+        Returns
+        -------
+        np.ndarray
+            Standard deviation with axis removed. Components with no
+            covered duration are NaN.
+        """
+
+        # Calculate the coordinate-weighted mean
+        average = FlucsPostProcessing.avg(
+            values,
+            coordinate,
+            axis=axis,
+            boundaries=boundaries,
+            ignore_nan=ignore_nan,
+        )
+
+        # Integrate squared deviations with the same interval weighting
+        integral, duration = FlucsPostProcessing._coordinate_integral(
+            values,
+            coordinate,
+            axis=axis,
+            boundaries=boundaries,
+            ignore_nan=ignore_nan,
+            average=average,
+        )
+
+        # Normalise over the covered duration
+        variance = np.full_like(integral, np.nan)
+        np.divide(integral, duration, out=variance, where=duration > 0.0)
+
+        return np.sqrt(variance)
+
     def load_netcdf_input_files(
         self,
         nc_path: pl.Path,

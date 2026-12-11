@@ -169,7 +169,7 @@ def baseline_fourier_state(test_fourier_system, tmp_path_factory):
     ],
 )
 def test_update_ab3_coefficients(
-    test_fourier_system, tmp_path, precision, timesteps
+    test_fourier_system, tmp_path, precision, timesteps, tolerance
 ):
     """
     Integrate quadratic polynomials with uniform or varying AB3 timesteps.
@@ -228,7 +228,7 @@ def test_update_ab3_coefficients(
             npt.assert_allclose(
                 actual,
                 expected,
-                rtol=32 * np.finfo(system.float).eps,
+                rtol=32 * tolerance,
                 atol=0,
                 equal_nan=False,
             )
