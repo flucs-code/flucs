@@ -1766,7 +1766,7 @@ class FourierSystem(FlucsSystem):
         )
 
         shifted_second_intermediates_real = cp.ndarray(
-            (n_in, *self.full_tuple),
+            (n_out, *self.full_tuple),
             dtype=self.float,
             memptr=fft_work_area_memptr,
         )
